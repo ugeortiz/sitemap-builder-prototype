@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sitemap Builder — Discovery Prototype</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@clayui/css@3/lib/css/atlas.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body { margin: 0; background: #f7f8f9; font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif; }
+
+    /* ── Layout ─────────────────────────────────────────── */
+    .app { display: flex; height: 100vh; overflow: hidden; }
+
+    /* ── Sidebar ─────────────────────────────────────────── */
+    .sidebar {
+      width: 280px; min-width: 280px; background: #fff;
+      border-right: 1px solid #e7e7ed;
+      display: flex; flex-direction: column; overflow-y: auto;
+    }
+    .sidebar-top {
+      display: flex; align-items: center; gap: 10px;
+      padding: 16px; border-bottom: 1px solid #e7e7ed; flex-shrink: 0;
+    }
+    .app-icon {
+      width: 32px; height: 32px; border-radius: 4px;
+      background: #0b5fff; color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: 700; flex-shrink: 0;
+    }
+    .app-name { font-size: 15px; font-weight: 600; color: #272833; flex: 1; }
+    .sidebar-search { padding: 10px 16px; }
+    .sidebar-search input {
+      width: 100%; padding: 6px 10px; font-size: 13px;
+      border: 1px solid #cdced9; border-radius: 4px; color: #272833;
+    }
+    .nav-group-label {
+      font-size: 11px; font-weight: 600; color: #6b6c7e;
+      text-transform: uppercase; letter-spacing: .5px;
+      padding: 12px 16px 4px;
+    }
+    .nav-link {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 16px; font-size: 14px; color: #272833;
+      cursor: pointer; text-decoration: none; transition: background .1s;
+    }
+    .nav-link:hover { background: #f0f5ff; color: #0b5fff; }
+    .nav-link.active { background: #f0f5ff; color: #0b5fff; font-weight: 600; }
+
+    /* ── Main ─────────────────────────────────────────────── */
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    .control-bar {
+      background: #fff; border-bottom: 1px solid #e7e7ed;
+      height: 56px; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .breadcrumb {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 13px; color: #6b6c7e;
+    }
+    .breadcrumb a { color: #6b6c7e; cursor: pointer; text-decoration: none; }
+    .breadcrumb a:hover { color: #0b5fff; }
+    .breadcrumb .sep { color: #cdced9; }
+    .breadcrumb .current { color: #272833; font-weight: 600; }
+
+    .toggle-wrap { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #272833; }
+    .toggle {
+      width: 40px; height: 22px; background: #0b5fff;
+      border-radius: 11px; position: relative; cursor: pointer; flex-shrink: 0;
+    }
+    .toggle::after {
+      content: ''; position: absolute;
+      width: 18px; height: 18px; background: #fff;
+      border-radius: 50%; top: 2px; right: 2px;
+    }
+
+    .content { flex: 1; overflow-y: auto; padding: 24px; }
+
+    /* ── Stat cards ───────────────────────────────────────── */
+    .stat-grid { display: grid; gap: 12px; margin-bottom: 20px; }
+    .stat-grid-4 { grid-template-columns: repeat(4,1fr); }
+    .stat-grid-3 { grid-template-columns: repeat(3,1fr); }
+    .stat-card {
+      background: #fff; border: 1px solid #e7e7ed; border-radius: 4px;
+      padding: 20px; display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    .stat-label { font-size: 12px; color: #6b6c7e; margin-bottom: 6px; }
+    .stat-value { font-size: 28px; font-weight: 700; color: #272833; line-height: 1.1; }
+    .stat-icon { font-size: 22px; color: #6b6c7e; }
+
+    /* ── Sections ─────────────────────────────────────────── */
+    .section {
+      background: #fff; border: 1px solid #e7e7ed;
+      border-radius: 4px; padding: 24px; margin-bottom: 16px;
+    }
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .section-title { margin: 0; font-size: 17px; font-weight: 600; color: #272833; }
+
+    /* ── Table ────────────────────────────────────────────── */
+    .proto-table { width: 100%; border-collapse: collapse; }
+    .proto-table th {
+      font-size: 12px; font-weight: 600; color: #6b6c7e; text-align: left;
+      padding: 8px 12px; background: #f7f8f9; border-bottom: 1px solid #e7e7ed;
+    }
+    .proto-table td {
+      padding: 12px; font-size: 14px; color: #272833;
+      border-bottom: 1px solid #f1f2f5; vertical-align: middle;
+    }
+    .proto-table tr:last-child td { border-bottom: none; }
+    .proto-table tbody tr { cursor: pointer; transition: background .1s; }
+    .proto-table tbody tr:hover td { background: #f0f5ff; }
+    .link { color: #0b5fff; font-weight: 600; text-decoration: none; }
+    .url-count { color: #0b5fff; font-weight: 600; }
+    .muted { color: #6b6c7e; }
+
+    /* ── Grouping cards ───────────────────────────────────── */
+    .grouping-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .g-card {
+      border: 2px solid #e7e7ed; border-radius: 4px; padding: 16px;
+      display: flex; gap: 12px; cursor: pointer;
+      transition: border-color .15s, background .15s; background: #fff;
+    }
+    .g-card:hover { border-color: #0b5fff; background: #f8f9ff; }
+    .g-card.selected { border-color: #0b5fff; background: #f0f5ff; }
+    .g-card-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+    .g-card-title {
+      font-size: 14px; font-weight: 600; color: #0b5fff;
+      text-decoration: underline; margin-bottom: 4px;
+    }
+    .g-card-sub { font-size: 12px; color: #6b6c7e; margin-bottom: 8px; }
+    .g-card-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tag {
+      font-size: 11px; padding: 2px 7px; border-radius: 2px;
+      background: #edf9f0; color: #287d3c; border: 1px solid #c3e6cb; font-weight: 500;
+    }
+
+    /* ── Last-generated bar ───────────────────────────────── */
+    .gen-bar {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 12px; color: #6b6c7e; margin-bottom: 20px;
+    }
+    .gen-bar .spacer { flex: 1; }
+    .badge-success {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 2px;
+      background: #edf9f0; color: #287d3c; border: 1px solid #c3e6cb;
+    }
+
+    /* ── XML preview ──────────────────────────────────────── */
+    .xml-wrap { background: #1e1e2e; border-radius: 4px; padding: 16px; overflow-x: auto; }
+    .xml-wrap pre { margin: 0; font-family: 'SF Mono','Fira Code',monospace; font-size: 12px; line-height: 1.7; }
+    .xc { color: #585b70; } /* comment */
+    .xt { color: #89b4fa; } /* tag */
+    .xa { color: #89dceb; } /* attr */
+    .xv { color: #a6e3a1; } /* value */
+    .xn { color: #cdd6f4; } /* text node */
+    .preview-foot {
+      display: flex; justify-content: space-between;
+      font-size: 12px; color: #6b6c7e; padding-top: 8px;
+    }
+    .preview-foot a { color: #0b5fff; font-weight: 600; cursor: pointer; text-decoration: none; }
+
+    /* ── Modal ────────────────────────────────────────────── */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      display: flex; align-items: center; justify-content: center; z-index: 999;
+    }
+    .modal-box {
+      background: #fff; border-radius: 6px; width: 780px;
+      max-width: 96vw; max-height: 92vh;
+      display: flex; flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,.18);
+    }
+    .modal-head {
+      padding: 20px 24px; border-bottom: 1px solid #e7e7ed;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-head h3 { margin: 0; font-size: 17px; font-weight: 600; color: #272833; }
+    .modal-body { flex: 1; overflow-y: auto; padding: 24px; }
+    .modal-foot {
+      padding: 14px 24px; border-top: 1px solid #e7e7ed;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .field-label { font-size: 12px; font-weight: 600; color: #272833; display: block; margin-bottom: 6px; }
+    .rb-section-title { font-size: 13px; font-weight: 600; color: #272833; margin-bottom: 12px; }
+    .cond-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .cond-prefix { font-size: 12px; color: #6b6c7e; min-width: 40px; }
+    .rb-select {
+      border: 1px solid #cdced9; border-radius: 4px;
+      padding: 6px 10px; font-size: 13px; color: #272833;
+      background: #fff; cursor: pointer;
+    }
+    .rb-select:focus { outline: none; border-color: #0b5fff; }
+
+    /* ── Toast ────────────────────────────────────────────── */
+    .toast-wrap { position: fixed; bottom: 24px; right: 24px; z-index: 1100; }
+    .toast {
+      background: #fff; border: 1px solid #e7e7ed; border-left: 4px solid #287d3c;
+      border-radius: 4px; padding: 14px 18px; min-width: 320px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.12);
+    }
+    .toast-title { font-size: 14px; font-weight: 600; color: #272833; margin-bottom: 4px; }
+    .toast-body { font-size: 13px; color: #6b6c7e; }
+    .toast-action { color: #0b5fff; font-weight: 600; cursor: pointer; }
+
+    /* ── Buttons ──────────────────────────────────────────── */
+    .btn-icon {
+      background: none; border: none; cursor: pointer;
+      color: #6b6c7e; font-size: 16px; padding: 4px 6px; border-radius: 4px;
+    }
+    .btn-icon:hover { background: #f0f5ff; color: #0b5fff; }
+
+    /* ── Spinner ──────────────────────────────────────────── */
+    .spinner {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid #cdced9; border-top-color: #0b5fff;
+      animation: spin .6s linear infinite; display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    [x-cloak] { display: none !important; }
+  </style>
+</head>
+
+<body x-data="app()" x-cloak>
+
+  <!-- Toast -->
+  <div class="toast-wrap" x-show="toast" x-transition.opacity>
+    <div class="toast">
+      <div class="toast-title">✓ Sitemap regenerated</div>
+      <div class="toast-body">
+        1,481 URLs · <span class="toast-action" @click="toast=false">Notify search engines ↗</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="app">
+
+    <!-- ── SIDEBAR ───────────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="app-icon">S</div>
+        <span class="app-name">Sitemap Builder</span>
+      </div>
+      <div class="sidebar-search">
+        <input placeholder="Search…">
+      </div>
+      <nav>
+        <div class="nav-group-label">Home</div>
+        <a class="nav-link active">🗺 Sitemap Builder</a>
+
+        <div class="nav-group-label">Content</div>
+        <a class="nav-link">📚 Asset Libraries</a>
+        <a class="nav-link">📊 Content Dashboard</a>
+
+        <div class="nav-group-label">Publications</div>
+        <a class="nav-link">📰 Publications</a>
+
+        <div class="nav-group-label">Workflow</div>
+        <a class="nav-link">⚙️ Process Builder</a>
+        <a class="nav-link">📈 Metrics</a>
+        <a class="nav-link">📤 Submissions</a>
+
+        <div class="nav-group-label">Search Experiences</div>
+        <a class="nav-link">🔵 Blue Prints</a>
+
+        <div class="nav-group-label">Search Tuning</div>
+        <a class="nav-link">🔤 Synonyms</a>
+        <a class="nav-link">⭐ Result Rankings</a>
+
+        <div class="nav-group-label">Communication</div>
+        <a class="nav-link">🔔 Announcements and Alerts</a>
+
+        <div class="nav-group-label">Custom Apps</div>
+        <a class="nav-link">🔌 Client Extensions</a>
+      </nav>
+    </aside>
+
+    <!-- ── MAIN ──────────────────────────────────────────── -->
+    <div class="main">
+
+      <!-- Control bar -->
+      <div class="control-bar">
+        <nav class="breadcrumb">
+          <a>Sitemap Builder</a>
+          <span class="sep">›</span>
+          <a @click="screen='overview'" x-show="screen==='detail'">Europe</a>
+          <span class="sep" x-show="screen==='detail'">›</span>
+          <span class="current" x-show="screen==='overview'">Europe</span>
+          <span class="current" x-show="screen==='detail'">sitemap-blog.xml</span>
+        </nav>
+        <div class="toggle-wrap">
+          <div class="toggle"></div>
+          <span x-text="screen==='overview' ? 'Active' : 'Included in Index'"></span>
+        </div>
+      </div>
+
+      <!-- Scrollable content -->
+      <div class="content">
+
+        <!-- ══ SCREEN: OVERVIEW ══════════════════════════ -->
+        <div x-show="screen==='overview'">
+
+          <div class="stat-grid stat-grid-4">
+            <div class="stat-card">
+              <div><div class="stat-label">Total Sitemaps</div><div class="stat-value">7</div></div>
+              <span class="stat-icon">🗺</span>
+            </div>
+            <div class="stat-card">
+              <div><div class="stat-label">URLs</div><div class="stat-value">1,289</div></div>
+              <span class="stat-icon">🔗</span>
+            </div>
+            <div class="stat-card">
+              <div><div class="stat-label">Locales</div><div class="stat-value">3</div></div>
+              <span class="stat-icon">🌐</span>
+            </div>
+            <div class="stat-card">
+              <div><div class="stat-label">Content Types</div><div class="stat-value">6</div></div>
+              <span class="stat-icon">📋</span>
+            </div>
+          </div>
+
+          <!-- Rules -->
+          <div class="section">
+            <div class="section-header">
+              <h2 class="section-title">Rules</h2>
+              <button class="btn btn-secondary btn-sm" @click="openRuleBuilder()">+ Add Rule</button>
+            </div>
+            <table class="proto-table">
+              <thead><tr><th>Rule Name</th><th></th></tr></thead>
+              <tbody>
+                <template x-for="rule in overviewRules" :key="rule.name">
+                  <tr @click="rule.name==='Blog' && (screen='detail')">
+                    <td><span class="link" x-text="rule.name"></span></td>
+                    <td style="text-align:right;width:40px">
+                      <button class="btn-icon">⋮</button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Grouping -->
+          <div class="section">
+            <div class="section-header">
+              <h2 class="section-title">Grouping</h2>
+            </div>
+            <div class="grouping-grid">
+              <template x-for="(card, i) in groupingCards" :key="i">
+                <div class="g-card" :class="{ selected: selectedGrouping===i }" @click="selectedGrouping=i">
+                  <input type="radio" :checked="selectedGrouping===i" @click.stop="selectedGrouping=i" style="margin-top:3px;flex-shrink:0">
+                  <span class="g-card-icon" x-text="card.icon"></span>
+                  <div>
+                    <div class="g-card-title" x-text="card.title"></div>
+                    <div class="g-card-sub" x-text="card.subtitle"></div>
+                    <div class="g-card-tags">
+                      <template x-for="tag in card.tags" :key="tag">
+                        <span class="tag" x-text="tag"></span>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+
+        </div><!-- /overview -->
+
+        <!-- ══ SCREEN: DETAIL ════════════════════════════ -->
+        <div x-show="screen==='detail'">
+
+          <!-- Last generated bar -->
+          <div class="gen-bar">
+            <span>Last generated: Apr 7, 2026 at 14:32</span>
+            <div class="spacer"></div>
+            <span class="badge-success">Indexed</span>
+            <button class="btn btn-secondary btn-sm" @click="regenerate()" :disabled="regenerating">
+              <span x-show="regenerating" class="spinner"></span>
+              <span x-show="!regenerating">↺ Regenerate</span>
+            </button>
+          </div>
+
+          <!-- Stats -->
+          <div class="stat-grid stat-grid-3">
+            <div class="stat-card">
+              <div><div class="stat-label">Active Rules</div><div class="stat-value">2</div></div>
+            </div>
+            <div class="stat-card">
+              <div><div class="stat-label">URLs Matched</div><div class="stat-value">1,481</div></div>
+            </div>
+            <div class="stat-card">
+              <div><div class="stat-label">Asset Types</div><div class="stat-value">1</div></div>
+            </div>
+          </div>
+
+          <!-- Rules table -->
+          <div class="section">
+            <div class="section-header">
+              <h2 class="section-title">Rules</h2>
+              <button class="btn btn-secondary btn-sm" @click="openRuleBuilder()">+ New Rule</button>
+            </div>
+            <table class="proto-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Description</th>
+                  <th>URLs</th>
+                  <th>Contains</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="rule in detailRules" :key="rule.name">
+                  <tr @click="openRuleBuilder()">
+                    <td style="font-weight:600" x-text="rule.name"></td>
+                    <td class="muted" x-text="rule.description"></td>
+                    <td><span class="url-count" x-text="rule.urls"></span></td>
+                    <td class="muted" x-text="rule.contains"></td>
+                    <td><button class="btn-icon" @click.stop>⋮</button></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Sitemap Preview -->
+          <div class="section">
+            <div class="section-header">
+              <h2 class="section-title">Sitemap Preview</h2>
+              <div style="display:flex;align-items:center;gap:8px">
+                <button class="btn btn-unstyled btn-sm" style="color:#0b5fff;font-weight:600">↓ Download XML</button>
+                <button class="btn btn-primary btn-sm">Submit to Search Engines</button>
+                <button class="btn-icon" title="Copy URL">⎘</button>
+              </div>
+            </div>
+
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#272833;margin-bottom:14px;cursor:pointer">
+              <input type="checkbox" checked> Include Comments
+            </label>
+
+            <div class="xml-wrap">
+              <pre><span class="xc">&lt;?xml version="1.0" encoding="UTF-8"?&gt;</span>
+<span class="xc">&lt;!-- Generated by Sitemap Builder on 2026-04-07 --&gt;</span>
+<span class="xc">&lt;!-- Rule: Blog Posts Rule — 1,247 URLs --&gt;</span>
+<span class="xt">&lt;urlset</span> <span class="xa">xmlns</span>=<span class="xv">"http://www.sitemaps.org/schemas/sitemap/0.9"</span><span class="xt">&gt;</span>
+  <span class="xt">&lt;url&gt;</span>
+    <span class="xt">&lt;loc&gt;</span><span class="xn">https://www.ejemplo.com/blog/liferay-dxp-7-4-release-notes</span><span class="xt">&lt;/loc&gt;</span>
+    <span class="xt">&lt;lastmod&gt;</span><span class="xn">2026-04-06</span><span class="xt">&lt;/lastmod&gt;</span>
+    <span class="xt">&lt;changefreq&gt;</span><span class="xn">weekly</span><span class="xt">&lt;/changefreq&gt;</span>
+    <span class="xt">&lt;priority&gt;</span><span class="xn">0.8</span><span class="xt">&lt;/priority&gt;</span>
+  <span class="xt">&lt;/url&gt;</span>
+  <span class="xt">&lt;url&gt;</span>
+    <span class="xt">&lt;loc&gt;</span><span class="xn">https://www.ejemplo.com/blog/getting-started-with-objects</span><span class="xt">&lt;/loc&gt;</span>
+    <span class="xt">&lt;lastmod&gt;</span><span class="xn">2026-04-05</span><span class="xt">&lt;/lastmod&gt;</span>
+    <span class="xt">&lt;changefreq&gt;</span><span class="xn">weekly</span><span class="xt">&lt;/changefreq&gt;</span>
+    <span class="xt">&lt;priority&gt;</span><span class="xn">0.8</span><span class="xt">&lt;/priority&gt;</span>
+  <span class="xt">&lt;/url&gt;</span>
+  <span class="xt">&lt;url&gt;</span>
+    <span class="xt">&lt;loc&gt;</span><span class="xn">https://www.ejemplo.com/blog/headless-cms-best-practices</span><span class="xt">&lt;/loc&gt;</span>
+    <span class="xt">&lt;lastmod&gt;</span><span class="xn">2026-04-03</span><span class="xt">&lt;/lastmod&gt;</span>
+    <span class="xt">&lt;changefreq&gt;</span><span class="xn">weekly</span><span class="xt">&lt;/changefreq&gt;</span>
+    <span class="xt">&lt;priority&gt;</span><span class="xn">0.8</span><span class="xt">&lt;/priority&gt;</span>
+  <span class="xt">&lt;/url&gt;</span>
+  <span class="xc">&lt;!-- ... 1,244 more entries --&gt;</span>
+<span class="xt">&lt;/urlset&gt;</span></pre>
+            </div>
+            <div class="preview-foot">
+              <span>Showing first 3 of 1,481 entries</span>
+              <a>View all ↗</a>
+            </div>
+          </div>
+
+        </div><!-- /detail -->
+
+      </div><!-- /content -->
+    </div><!-- /main -->
+  </div><!-- /app -->
+
+  <!-- ══ MODAL: RULE BUILDER ══════════════════════════════ -->
+  <div class="overlay" x-show="modal==='rule'" @click.self="modal=null" x-transition.opacity>
+    <div class="modal-box" @click.stop>
+      <div class="modal-head">
+        <h3>Blog Posts Rule</h3>
+        <button class="btn-icon" @click="modal=null">✕</button>
+      </div>
+
+      <div class="modal-body">
+
+        <!-- Name -->
+        <div style="margin-bottom:20px">
+          <label class="field-label">Rule Name</label>
+          <input class="form-control" value="Blog Posts Rule" style="max-width:340px">
+        </div>
+
+        <!-- Conditions -->
+        <div style="margin-bottom:24px">
+          <div class="rb-section-title">Conditions</div>
+
+          <div class="cond-row">
+            <span class="cond-prefix">If all</span>
+            <select class="rb-select"><option>Content</option></select>
+            <select class="rb-select"><option>Content Type</option></select>
+            <select class="rb-select"><option>is</option></select>
+            <select class="rb-select"><option>Blog Post</option></select>
+            <button class="btn-icon">✕</button>
+          </div>
+
+          <div class="cond-row">
+            <span class="cond-prefix">and</span>
+            <select class="rb-select"><option>Content</option></select>
+            <select class="rb-select"><option>Status</option></select>
+            <select class="rb-select"><option>is</option></select>
+            <select class="rb-select"><option>Published</option></select>
+            <button class="btn-icon">✕</button>
+          </div>
+
+          <button class="btn btn-unstyled btn-sm" style="color:#0b5fff;margin-top:6px">+ New Condition</button>
+        </div>
+
+        <!-- Actions -->
+        <div>
+          <div class="rb-section-title">Actions</div>
+
+          <div class="cond-row">
+            <span class="cond-prefix">Do</span>
+            <select class="rb-select"><option>Include in Sitemap</option></select>
+          </div>
+          <div class="cond-row">
+            <span class="cond-prefix"></span>
+            <select class="rb-select"><option>Set Priority</option></select>
+            <select class="rb-select">
+              <option>0.8</option>
+              <option>0.9</option>
+              <option>1.0</option>
+              <option>0.7</option>
+              <option>0.5</option>
+            </select>
+          </div>
+          <div class="cond-row">
+            <span class="cond-prefix"></span>
+            <select class="rb-select"><option>Set Change Frequency</option></select>
+            <select class="rb-select">
+              <option>Weekly</option>
+              <option>Daily</option>
+              <option>Monthly</option>
+              <option>Yearly</option>
+              <option>Always</option>
+              <option>Never</option>
+            </select>
+          </div>
+        </div>
+
+      </div><!-- /modal-body -->
+
+      <div class="modal-foot">
+        <span style="font-size:12px;color:#6b6c7e">
+          <strong style="color:#0b5fff">1,247 URLs match</strong>
+          &nbsp;·&nbsp;
+          <a style="color:#0b5fff;cursor:pointer;font-weight:600">Preview ↗</a>
+        </span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary" @click="modal=null">Cancel</button>
+          <button class="btn btn-primary" @click="modal=null">Save Rule</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function app() {
+      return {
+        screen: 'overview',
+        modal: null,
+        selectedGrouping: null,
+        regenerating: false,
+        toast: false,
+
+        overviewRules: [
+          { name: 'Blog' },
+          { name: 'Pages' },
+          { name: 'Categories' },
+          { name: 'Products' },
+        ],
+
+        detailRules: [
+          {
+            name: 'Blog Posts Rule',
+            description: 'Published blog posts, Content Type = Blog Post',
+            urls: '1,247',
+            contains: '/blog/*',
+          },
+          {
+            name: 'Press Releases',
+            description: 'Content Type = Press Release, Status = Published',
+            urls: '234',
+            contains: '/press/*',
+          },
+        ],
+
+        groupingCards: [
+          {
+            icon: '📋',
+            title: 'By Content Type',
+            subtitle: 'Separate sitemaps per type: Blog, Products, Pages, Documents',
+            tags: ['Content Type', 'Recommended', 'Most Common'],
+          },
+          {
+            icon: '🌐',
+            title: 'By Locale',
+            subtitle: 'One sitemap per language: /en/, /es/, /fr/, /de/',
+            tags: ['Multilingual', 'Hreflang', 'International SEO'],
+          },
+          {
+            icon: '🔗',
+            title: 'By Site Section',
+            subtitle: 'Group by URL path: /blog/*, /products/*, /docs/*',
+            tags: ['URL Structure', 'Site Hierarchy', 'Navigation'],
+          },
+          {
+            icon: '📅',
+            title: 'By Date Published',
+            subtitle: 'Group content by publication year: 2024, 2025, 2026',
+            tags: ['Archive', 'Temporal', 'Large Sites'],
+          },
+          {
+            icon: '⭐',
+            title: 'By Priority Level',
+            subtitle: 'High (0.8–1.0), Medium (0.5–0.7), Low (0.1–0.4) sitemaps',
+            tags: ['SEO Weighting', 'Crawl Budget', 'Priority'],
+          },
+          {
+            icon: '🔄',
+            title: 'By Update Frequency',
+            subtitle: 'Daily, Weekly, Monthly and Yearly content in separate files',
+            tags: ['Freshness', 'Crawl Control', 'Change Frequency'],
+          },
+        ],
+
+        openRuleBuilder() {
+          this.modal = 'rule';
+        },
+
+        regenerate() {
+          this.regenerating = true;
+          setTimeout(() => {
+            this.regenerating = false;
+            this.toast = true;
+            setTimeout(() => { this.toast = false; }, 4000);
+          }, 1500);
+        },
+      };
+    }
+  </script>
+
+</body>
+</html>
